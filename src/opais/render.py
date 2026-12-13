@@ -57,19 +57,24 @@ def _cell(value: object) -> str:
     return str(value).replace("\\", "\\\\").replace("|", "\\|").replace("\n", " ")
 
 
-def _table(rows: tuple[object, ...], columns: tuple[tuple[str, str], ...]) -> list[str]:
+def _table(
+    rows: tuple[object, ...], columns: tuple[tuple[str, str], ...], cap: int | None
+) -> list[str]:
     lines = [
         "| " + " | ".join(title for title, _ in columns) + " |",
         "|" + "|".join(" --- " for _ in columns) + "|",
     ]
-    for row in rows[:ROW_CAP]:
+    for row in rows[:cap]:
         cells = (_cell(getattr(row, attribute)) for _, attribute in columns)
         lines.append("| " + " | ".join(cells) + " |")
     return lines
 
 
-def to_markdown(report: ChangeReport, reasons: tuple[str, ...]) -> str:
-    """Render a readable report. Sections over ``ROW_CAP`` rows say how many more the JSON has."""
+def to_markdown(report: ChangeReport, reasons: tuple[str, ...], cap: int | None = ROW_CAP) -> str:
+    """Render a readable report.
+
+    Sections over ``cap`` rows say how many more the JSON has. ``cap=None`` shows every row.
+    """
     s = report.summary
     lines = [
         f"# Changes between {s.old_date.isoformat()} and {s.new_date.isoformat()}",
@@ -103,9 +108,9 @@ def to_markdown(report: ChangeReport, reasons: tuple[str, ...]) -> str:
         if not rows:
             continue
         lines += ["", f"## {title} ({len(rows)})", ""]
-        lines += _table(rows, _COLUMNS[attribute])
-        if len(rows) > ROW_CAP:
-            lines += ["", f"{len(rows) - ROW_CAP} more rows are in the JSON report."]
+        lines += _table(rows, _COLUMNS[attribute], cap)
+        if cap is not None and len(rows) > cap:
+            lines += ["", f"{len(rows) - cap} more rows are in the JSON report."]
     return "\n".join(lines) + "\n"
 
 
