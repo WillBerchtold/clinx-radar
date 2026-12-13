@@ -102,6 +102,22 @@ def test_changes_ordinary_exits_0(write_json: Writer, tmp_path: Path) -> None:
     assert "Field changes (1)" in (tmp_path / "r.md").read_text(encoding="utf-8")
 
 
+def test_changes_all_rows_writes_every_row(write_json: Writer, tmp_path: Path) -> None:
+    records = [{"340B ID": f"CH{n:05d}", "Entity Name": f"Example {n}"} for n in range(250)]
+    renamed = [{**r, "Entity Name": f"{r['Entity Name']} Renamed"} for r in records]
+    a, b = write_json(records, "a.json"), write_json(renamed, "b.json")
+    one, two = tmp_path / "one.json", tmp_path / "two.json"
+    assert main(["snapshot", str(a), "--date", "2026-01-01", "--out", str(one)]) == 0
+    assert main(["snapshot", str(b), "--date", "2026-01-02", "--out", str(two)]) == 0
+    capped, full = tmp_path / "capped.md", tmp_path / "full.md"
+    main(["changes", str(one), str(two), "--out", str(capped)])  # 3: the tripwire, still written
+    main(["changes", str(one), str(two), "--all-rows", "--out", str(full)])
+    assert "50 more rows are in the JSON report." in capped.read_text(encoding="utf-8")
+    text = full.read_text(encoding="utf-8")
+    assert sum(line.startswith("| CH") for line in text.splitlines()) == 250
+    assert "more rows are in the JSON report" not in text
+
+
 def test_changes_state_filter(day1: Path, day2: Path, tmp_path: Path) -> None:
     one, two = make_snapshots(day1, day2, tmp_path)
     out = tmp_path / "zz.json"

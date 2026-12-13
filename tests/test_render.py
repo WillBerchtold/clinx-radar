@@ -56,6 +56,14 @@ def test_markdown_caps_long_sections() -> None:
     assert len(json.loads(to_json(report, ()))["changes"]["entities_added"]) == ROW_CAP + 30
 
 
+def test_markdown_shows_every_row_without_a_cap() -> None:
+    many = [entity(f"CH9{n:05d}", f"Example {n}") for n in range(ROW_CAP + 30)]
+    report = compare(snapshot([]), snapshot(many, date(2026, 1, 2), "b" * 64))
+    text = to_markdown(report, (), cap=None)
+    assert text.count("| CH9") == ROW_CAP + 30
+    assert "more rows are in the JSON report" not in text
+
+
 def test_markdown_escapes_pipes() -> None:
     old = snapshot([entity("CH99901", "Example A")])
     new = snapshot([entity("CH99901", "Example | B")], date(2026, 1, 2), "b" * 64)

@@ -12,7 +12,7 @@ from opais.changes import ChangeFilter, FilterError, compare, tripwire
 from opais.export import ExportError, read_export
 from opais.model import in_state
 from opais.pull import DEFAULT_TIMEOUT_SECONDS, PullError, pull
-from opais.render import format_read_report, to_json, to_markdown
+from opais.render import ROW_CAP, format_read_report, to_json, to_markdown
 from opais.snapshot import SnapshotError, read_snapshot, write_snapshot
 
 #: Exit codes: 0 ordinary, 2 an error (or nothing read), 3 the tripwire has a reason.
@@ -49,7 +49,10 @@ def _changes(args: argparse.Namespace) -> int:
     report = compare(old, new, ChangeFilter.make(args.id or (), args.state))
     # The tripwire is about the whole file, so it always uses the unfiltered comparison.
     reasons = tripwire(compare(old, new))
-    text = to_json(report, reasons) if args.format == "json" else to_markdown(report, reasons)
+    if args.format == "json":
+        text = to_json(report, reasons)
+    else:
+        text = to_markdown(report, reasons, None if args.all_rows else ROW_CAP)
     if args.out:
         args.out.parent.mkdir(parents=True, exist_ok=True)
         args.out.write_bytes(text.encode("utf-8"))
@@ -96,6 +99,11 @@ def _parser() -> argparse.ArgumentParser:
     chg.add_argument("new", type=Path, help="the later snapshot")
     chg.add_argument("--format", choices=["md", "json"], default="md")
     chg.add_argument("--out", type=Path, help="write the report here instead of printing it")
+    chg.add_argument(
+        "--all-rows",
+        action="store_true",
+        help=f"in Markdown, show every row (by default a section stops at {ROW_CAP})",
+    )
     chg.add_argument("--state", help="compare only entities whose street address is in this state")
     chg.add_argument("--id", action="append", help="compare only this 340B ID (repeat for several)")
 
